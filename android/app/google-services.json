@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "656698495332",
+    "project_id": "zptc-connect",
+    "storage_bucket": "zptc-connect.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:656698495332:android:191f0a949cdf6df1beaa71",
+        "android_client_info": {
+          "package_name": "com.zptc.connect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJnKBHdttdbZt7AmmaSOcWgeK3kfBKxsQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
