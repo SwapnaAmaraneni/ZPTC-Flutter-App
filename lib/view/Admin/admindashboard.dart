@@ -193,6 +193,7 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
   final nameController = TextEditingController();
   final mobileController = TextEditingController();
   final passwordController = TextEditingController();
+
   String role = "superadmin";
   bool _loading = false;
 
@@ -232,54 +233,154 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
     }
   }
 
+  InputDecoration _inputDecoration(String label, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      filled: true,
+      fillColor: Colors.grey.shade100,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("Add Member"),
-      content: SingleChildScrollView(
-        child: Column(
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: "Name"),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      contentPadding: EdgeInsets.zero,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ================= HEADER =================
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF1E3C72),
+                  Color(0xFF2A5298),
+                  Color(0xFF4CAF50),
+                ],
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
             ),
-            TextField(
-              controller: mobileController,
-              decoration: const InputDecoration(labelText: "Mobile"),
-              keyboardType: TextInputType.phone,
-            ),
-            TextField(
-              controller: passwordController,
-              decoration: const InputDecoration(labelText: "Password"),
-              obscureText: true,
-            ),
-            const SizedBox(height: 12),
-            DropdownButton<String>(
-              value: role,
-              items: const [
-                DropdownMenuItem(
-                  value: "superadmin",
-                  child: Text("Super Admin"),
+            child: const Center(
+              child: Text(
+                "Add Member",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                DropdownMenuItem(value: "admin", child: Text("Admin")),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => role = value);
-              },
+              ),
             ),
-          ],
-        ),
+          ),
+
+          // ================= BODY =================
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: _inputDecoration("Name", Icons.person),
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: mobileController,
+                  keyboardType: TextInputType.phone,
+                  decoration: _inputDecoration("Mobile", Icons.phone),
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: passwordController,
+                  obscureText: true,
+                  decoration: _inputDecoration("Password", Icons.lock),
+                ),
+                const SizedBox(height: 16),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: role,
+                      isExpanded: true,
+                      icon: const Icon(Icons.arrow_drop_down),
+                      items: const [
+                        DropdownMenuItem(
+                          value: "superadmin",
+                          child: Text("Super Admin"),
+                        ),
+                        DropdownMenuItem(value: "admin", child: Text("Admin")),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => role = value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ================= ACTIONS =================
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _loading ? null : () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text("Cancel"),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : addMember,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryColorDark,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _loading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Add",
+                            style: TextStyle(color: Colors.white),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _loading ? null : () => Navigator.pop(context),
-          child: const Text("Cancel"),
-        ),
-        ElevatedButton(
-          onPressed: _loading ? null : addMember,
-          child: Text(_loading ? "Adding..." : "Add"),
-        ),
-      ],
     );
   }
 }
