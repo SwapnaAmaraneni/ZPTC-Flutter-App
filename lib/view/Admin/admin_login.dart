@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:zptc_connect/res/Constants/app_colors.dart';
@@ -20,17 +19,45 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
   final passwordController = TextEditingController();
   bool _loading = false;
 
-  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child("allLoginList");
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child(
+    "allLoginList",
+  );
+
+  bool _isValidMobile(String mobile) {
+    final regExp = RegExp(r'^[6-9]\d{9}$');
+    return regExp.hasMatch(mobile);
+  }
 
   void login() async {
     final mobile = phoneController.text.trim();
     final password = passwordController.text.trim();
 
-    if (mobile.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Enter mobile number and password")));
+    // ===================== VALIDATIONS =====================
+    if (mobile.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Enter mobile number")));
       return;
     }
+
+    if (!_isValidMobile(mobile)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Enter valid 10-digit mobile number starting with 9, 8, 7 or 6",
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (password.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Password cannot be empty")));
+      return;
+    }
+    // =======================================================
 
     setState(() => _loading = true);
 
@@ -39,8 +66,9 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
 
       if (!snapshot.exists) {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("No users found")));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("No users found")));
         return;
       }
 
@@ -52,28 +80,30 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
           userFound = true;
 
           if (value['password'] != password) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Incorrect password")));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text("Incorrect password")));
             setState(() => _loading = false);
             return;
           }
 
           if (value['role'].toString().toLowerCase() !=
               widget.role.toLowerCase()) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Unauthorized role")));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text("Unauthorized role")));
             setState(() => _loading = false);
             return;
           }
 
-          // Login success
+          // ===================== LOGIN SUCCESS =====================
           setState(() => _loading = false);
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
               builder: (_) => widget.role.toLowerCase() == "admin"
-                  ? AdminDashboard()
-                  : SuperAdminDashboard(),
+                  ? const AdminDashboard()
+                  : const SuperAdminDashboard(),
             ),
           );
         }
@@ -81,13 +111,15 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
 
       if (!userFound) {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("User not found")));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("User not found")));
       }
     } catch (e) {
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Error: $e")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
   }
 
@@ -98,11 +130,7 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              Color(0xFF1E3C72),
-              Color(0xFF2A5298),
-              Color(0xFF4CAF50),
-            ],
+            colors: [Color(0xFF1E3C72), Color(0xFF2A5298), Color(0xFF4CAF50)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -115,18 +143,25 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
               // =========================
               Card(
                 shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(16),
-                        bottomRight: Radius.circular(16))),
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(16),
+                    bottomRight: Radius.circular(16),
+                  ),
+                ),
                 elevation: 6,
                 color: Colors.white.withOpacity(0.95),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.black87),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          color: Colors.black87,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                       Expanded(
@@ -134,9 +169,10 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
                           child: Text(
                             "${widget.role} Login",
                             style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87),
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
                           ),
                         ),
                       ),
@@ -144,10 +180,12 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
                         icon: const Icon(Icons.home, color: Colors.black87),
                         onPressed: () {
                           Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => RoleSelectionScreen()),
-                              (route) => false);
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => RoleSelectionScreen(),
+                            ),
+                            (route) => false,
+                          );
                         },
                       ),
                     ],
@@ -166,7 +204,8 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Card(
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20)),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       elevation: 8,
                       color: Colors.white.withOpacity(0.95),
                       child: Padding(
@@ -184,21 +223,22 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
                             ),
                             const SizedBox(height: 20),
 
-                            // Mobile Number Field
                             TextField(
                               controller: phoneController,
                               keyboardType: TextInputType.phone,
+                              maxLength: 10,
                               decoration: InputDecoration(
                                 labelText: "Mobile Number",
                                 prefixText: "+91 ",
+                                counterText: "",
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
                             ),
+
                             const SizedBox(height: 20),
 
-                            // Password Field
                             TextField(
                               controller: passwordController,
                               obscureText: true,
@@ -209,24 +249,28 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
                                 ),
                               ),
                             ),
+
                             const SizedBox(height: 20),
 
-                            // Login Button
                             SizedBox(
                               width: double.infinity,
                               child: ElevatedButton(
                                 style: ElevatedButton.styleFrom(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12)),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                   backgroundColor: AppColors.primaryColorDark,
                                 ),
                                 onPressed: _loading ? null : login,
                                 child: Text(
                                   _loading ? "Logging in..." : "Login",
                                   style: const TextStyle(
-                                      color: Colors.white, fontSize: 16),
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
                             ),

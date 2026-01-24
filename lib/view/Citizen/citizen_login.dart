@@ -50,14 +50,34 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
     }
   }
 
+  // ===================== MOBILE NUMBER VALIDATION =====================
+  bool _isValidMobile(String mobile) {
+    final regExp = RegExp(r'^[6-9]\d{9}$');
+    return regExp.hasMatch(mobile);
+  }
+
   void sendOTP() async {
-    final phone = "+91${phoneController.text.trim()}";
-    if (phoneController.text.trim().isEmpty) {
+    final mobileText = phoneController.text.trim();
+
+    if (mobileText.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Enter mobile number")));
       return;
     }
+
+    if (!_isValidMobile(mobileText)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Enter valid 10-digit mobile number starting with 9,8,7,6",
+          ),
+        ),
+      );
+      return;
+    }
+
+    final phone = "+91$mobileText";
 
     setState(() => _loading = true);
 
@@ -104,6 +124,13 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
       return;
     }
 
+    if (otp.length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please enter valid 6-digit OTP")),
+      );
+      return;
+    }
+
     setState(() => _loading = true);
 
     try {
@@ -114,8 +141,8 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
 
       final userCredential = await _auth.signInWithCredential(credential);
 
+      // Create user if new
       if (!_forgotMpin) {
-        // Create user if new
         final userDoc = await FirebaseFirestore.instance
             .collection("users")
             .doc(userCredential.user!.uid)
@@ -131,9 +158,12 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
       }
 
       setState(() => _loading = false);
-
-      // Show set MPIN dialog
       _showSetMpinDialog(userCredential.user!.uid);
+    } on FirebaseAuthException catch (e) {
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please enter valid OTP")));
     } catch (e) {
       setState(() => _loading = false);
       ScaffoldMessenger.of(
@@ -145,9 +175,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
   void verifyMpin() async {
     final mpin = mpinController.text.trim();
     if (mpin.length != 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("MPIN must be 4 digits")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("MPIN must be 4 digits")));
       return;
     }
 
@@ -277,23 +307,28 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                         final mpin = _newMpinController.text.trim();
                         if (mpin.length != 4) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("MPIN must be 4 digits")),
+                            const SnackBar(
+                              content: Text("MPIN must be 4 digits"),
+                            ),
                           );
                           return;
                         }
 
+                        // ✅ Use set with merge: true to avoid NOT_FOUND error
                         await FirebaseFirestore.instance
                             .collection("users")
                             .doc(uid)
-                            .update({"mpin": mpin});
+                            .set({"mpin": mpin}, SetOptions(merge: true));
 
                         Navigator.pop(context);
                         setState(() => _mpinLogin = true);
                         _forgotMpin = false;
+
                         Navigator.pushReplacement(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => const CitizenDashboard()),
+                            builder: (_) => const CitizenDashboard(),
+                          ),
                         );
                       },
                       child: const Text("Save"),
@@ -334,11 +369,17 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                 elevation: 6,
                 color: Colors.white.withOpacity(0.95),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.black87),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          color: Colors.black87,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                       const Expanded(
@@ -357,9 +398,12 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                         icon: const Icon(Icons.home, color: Colors.black87),
                         onPressed: () {
                           Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-                              (route) => false);
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RoleSelectionScreen(),
+                            ),
+                            (route) => false,
+                          );
                         },
                       ),
                     ],
@@ -384,7 +428,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _mpinLogin ? "Login with MPIN" : "Login as Citizen",
+                              _mpinLogin
+                                  ? "Login with MPIN"
+                                  : "Login as Citizen",
                               style: const TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
@@ -396,9 +442,11 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                               TextField(
                                 controller: phoneController,
                                 keyboardType: TextInputType.phone,
+                                maxLength: 10,
                                 decoration: InputDecoration(
                                   labelText: "Mobile Number",
                                   prefixText: "+91 ",
+                                  counterText: "",
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -409,7 +457,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                 width: double.infinity,
                                 child: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -418,7 +468,10 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                   onPressed: _loading ? null : sendOTP,
                                   child: Text(
                                     _loading ? "Sending OTP..." : "Send OTP",
-                                    style: const TextStyle(fontSize: 16, color: Colors.white),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -427,8 +480,10 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                 TextField(
                                   controller: otpController,
                                   keyboardType: TextInputType.number,
+                                  maxLength: 6,
                                   decoration: InputDecoration(
                                     labelText: "Enter OTP",
+                                    counterText: "",
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -439,16 +494,22 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                   width: double.infinity,
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      backgroundColor: AppColors.primaryColorDark,
+                                      backgroundColor:
+                                          AppColors.primaryColorDark,
                                     ),
                                     onPressed: _loading ? null : verifyOTP,
                                     child: Text(
                                       _loading ? "Verifying..." : "Verify OTP",
-                                      style: const TextStyle(fontSize: 16, color: Colors.white),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -486,7 +547,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                 width: double.infinity,
                                 child: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -495,7 +558,10 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                                   onPressed: _loading ? null : verifyMpin,
                                   child: Text(
                                     _loading ? "Verifying..." : "Login",
-                                    style: const TextStyle(fontSize: 16, color: Colors.white),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),

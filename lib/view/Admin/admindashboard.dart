@@ -194,7 +194,7 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
   final mobileController = TextEditingController();
   final passwordController = TextEditingController();
 
-  String role = "superadmin";
+  String role = "Super Admin";
   bool _loading = false;
 
   final dbRef = FirebaseDatabase.instance.ref("allLoginList");
@@ -318,10 +318,10 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
                       icon: const Icon(Icons.arrow_drop_down),
                       items: const [
                         DropdownMenuItem(
-                          value: "superadmin",
+                          value: "Super Admin",
                           child: Text("Super Admin"),
                         ),
-                        DropdownMenuItem(value: "admin", child: Text("Admin")),
+                        DropdownMenuItem(value: "Admin", child: Text("Admin")),
                       ],
                       onChanged: (value) {
                         if (value != null) {
