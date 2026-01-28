@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:zptc_connect/res/Constants/app_colors.dart';
 
 class RaiseGrievanceScreen extends StatefulWidget {
@@ -19,9 +19,38 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
   final titleController = TextEditingController();
   final descController = TextEditingController();
   final picker = ImagePicker();
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child(
+    "grievances",
+  );
 
   final List<File> capturedImages = []; // max 3 images
   bool _loading = false;
+  String? _userId; // logged-in user ID (from Realtime DB)
+  String? _userName;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLoggedInUser();
+  }
+
+  Future<void> _loadLoggedInUser() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    String? mobile = prefs.getString('mobile'); // saved on login
+    String? name = prefs.getString('name');
+
+    if (mobile != null) {
+      setState(() {
+        _userId = mobile; // use mobile as unique ID
+        _userName = name;
+      });
+    } else {
+      // No logged-in user
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("User not logged in")));
+    }
+  }
 
   // ---------------- CAPTURE IMAGE (MAX 3) ----------------
   Future<void> captureImage() async {
@@ -72,6 +101,13 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
 
   // ---------------- SUBMIT GRIEVANCE ----------------
   Future<void> submitGrievance() async {
+    if (_userId == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("User not logged in")));
+      return;
+    }
+
     if (titleController.text.isEmpty || descController.text.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -87,7 +123,6 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
     }
 
     setState(() => _loading = true);
-    final uid = FirebaseAuth.instance.currentUser!.uid;
 
     // Upload images
     final List<String> imageUrls = [];
@@ -97,30 +132,39 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
     }
 
     final now = DateTime.now();
-
-    await FirebaseFirestore.instance.collection("grievances").add({
-      "citizenId": uid,
-      "title": titleController.text,
-      "description": descController.text,
+    final grievanceData = {
+      "citizenId": _userId,
+      "citizenName": _userName ?? "",
+      "title": titleController.text.trim(),
+      "description": descController.text.trim(),
       "status": "Pending",
-      "createdAt": Timestamp.fromDate(now),
+      "createdAt": now.millisecondsSinceEpoch,
       "grievanceDate": DateFormat("dd MMM yyyy").format(now),
-      "grievanceDateMillis": now.millisecondsSinceEpoch,
       "adminRemarks": "",
-      "imageUrls": imageUrls, // MULTIPLE IMAGES
-    });
+      "imageUrls": imageUrls,
+    };
+
+    try {
+      await _dbRef.push().set(grievanceData);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Grievance submitted successfully")),
+      );
+
+      setState(() {
+        titleController.clear();
+        descController.clear();
+        capturedImages.clear();
+      });
+
+      Navigator.pop(context);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Failed to submit grievance: $e")));
+    }
 
     setState(() => _loading = false);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Grievance submitted successfully")),
-    );
-
-    titleController.clear();
-    descController.clear();
-    capturedImages.clear();
-
-    Navigator.pop(context);
   }
 
   @override
@@ -194,7 +238,6 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
                         foregroundColor: Colors.white,
                       ),
                     ),
-
                     const SizedBox(height: 12),
 
                     /// IMAGE PREVIEW GRID
@@ -236,7 +279,6 @@ class _RaiseGrievanceScreenState extends State<RaiseGrievanceScreen> {
                           );
                         }),
                       ),
-
                     const SizedBox(height: 24),
 
                     /// SUBMIT BUTTON

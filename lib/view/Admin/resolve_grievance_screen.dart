@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:zptc_connect/view/role_selection.dart';
 
@@ -37,10 +37,11 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
   }
 
   Future<void> updateGrievance() async {
-    await FirebaseFirestore.instance
-        .collection("grievances")
-        .doc(widget.docId)
-        .update({"status": status, "adminRemarks": remarksController.text});
+    final dbRef = FirebaseDatabase.instance.ref("grievances/${widget.docId}");
+    await dbRef.update({
+      "status": status,
+      "adminRemarks": remarksController.text,
+    });
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Grievance updated successfully")),
@@ -74,9 +75,7 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // =========================
-              // Custom AppBar Card
-              // =========================
+              // Custom AppBar
               Card(
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.only(
@@ -128,10 +127,6 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                   ),
                 ),
               ),
-
-              // =========================
-              // Content
-              // =========================
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
@@ -146,7 +141,6 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          /// TITLE
                           Text(
                             widget.title,
                             style: const TextStyle(
@@ -156,84 +150,35 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-
-                          /// DESCRIPTION
                           Text(widget.description),
                           const SizedBox(height: 16),
 
-                          /// IMAGE GALLERY
                           if (widget.imageUrls.isNotEmpty)
-                            Column(
-                              children: [
-                                SizedBox(
-                                  height: 240,
-                                  child: PageView.builder(
-                                    itemCount: widget.imageUrls.length,
-                                    onPageChanged: (index) {
-                                      setState(() {
-                                        currentImageIndex = index;
-                                      });
-                                    },
-                                    itemBuilder: (context, index) {
-                                      return GestureDetector(
-                                        onTap: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  FullScreenImageViewer(
-                                                    imageUrls: widget.imageUrls,
-                                                    initialIndex: index,
-                                                  ),
-                                            ),
-                                          );
-                                        },
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                          child: Image.network(
-                                            widget.imageUrls[index],
-                                            width: double.infinity,
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-
-                                /// DOTS (only if multiple)
-                                if (widget.imageUrls.length > 1)
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: List.generate(
-                                      widget.imageUrls.length,
-                                      (index) => Container(
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 3,
-                                        ),
-                                        width: currentImageIndex == index
-                                            ? 12
-                                            : 8,
-                                        height: currentImageIndex == index
-                                            ? 12
-                                            : 8,
-                                        decoration: BoxDecoration(
-                                          color: currentImageIndex == index
-                                              ? Colors.orange
-                                              : Colors.grey,
-                                          shape: BoxShape.circle,
-                                        ),
+                            SizedBox(
+                              height: 240,
+                              child: PageView.builder(
+                                itemCount: widget.imageUrls.length,
+                                onPageChanged: (index) {
+                                  setState(() {
+                                    currentImageIndex = index;
+                                  });
+                                },
+                                itemBuilder: (context, index) {
+                                  return GestureDetector(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Image.network(
+                                        widget.imageUrls[index],
+                                        width: double.infinity,
+                                        fit: BoxFit.contain,
                                       ),
                                     ),
-                                  ),
-                                const SizedBox(height: 16),
-                              ],
+                                  );
+                                },
+                              ),
                             ),
+                          const SizedBox(height: 16),
 
-                          /// STATUS
                           DropdownButtonFormField<String>(
                             value: status,
                             items: const [
@@ -251,9 +196,7 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                               ),
                             ],
                             onChanged: (value) {
-                              if (value != null) {
-                                setState(() => status = value);
-                              }
+                              if (value != null) setState(() => status = value);
                             },
                             decoration: const InputDecoration(
                               labelText: "Status",
@@ -262,7 +205,6 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                           ),
                           const SizedBox(height: 16),
 
-                          /// ADMIN REMARKS
                           TextField(
                             controller: remarksController,
                             maxLines: 3,
@@ -273,7 +215,6 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
                           ),
                           const SizedBox(height: 24),
 
-                          /// UPDATE BUTTON
                           ElevatedButton(
                             onPressed: updateGrievance,
                             style: ElevatedButton.styleFrom(
@@ -300,58 +241,6 @@ class _ResolveGrievanceScreenState extends State<ResolveGrievanceScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-//
-// ================= FULL SCREEN IMAGE VIEW =================
-//
-class FullScreenImageViewer extends StatelessWidget {
-  final List<String> imageUrls;
-  final int initialIndex;
-
-  const FullScreenImageViewer({
-    super.key,
-    required this.imageUrls,
-    required this.initialIndex,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final PageController controller = PageController(initialPage: initialIndex);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          PageView.builder(
-            controller: controller,
-            itemCount: imageUrls.length,
-            itemBuilder: (context, index) {
-              return Center(
-                child: InteractiveViewer(
-                  child: Image.network(
-                    imageUrls[index],
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                  ),
-                ),
-              );
-            },
-          ),
-
-          /// CLOSE ICON
-          Positioned(
-            top: 40,
-            right: 20,
-            child: IconButton(
-              icon: const Icon(Icons.close, color: Colors.white, size: 28),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-        ],
       ),
     );
   }

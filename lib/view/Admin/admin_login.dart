@@ -103,7 +103,7 @@ class _MobilePasswordLoginScreenState extends State<MobilePasswordLoginScreen> {
             MaterialPageRoute(
               builder: (_) => widget.role.toLowerCase() == "admin"
                   ? const AdminDashboard()
-                  : const SuperAdminDashboard(),
+                  : const SuperAdminGrievances(),
             ),
           );
         }

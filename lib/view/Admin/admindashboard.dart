@@ -294,6 +294,7 @@ class _AddMemberDialogState extends State<AddMemberDialog> {
                 TextField(
                   controller: mobileController,
                   keyboardType: TextInputType.phone,
+                  maxLength: 10,
                   decoration: _inputDecoration("Mobile", Icons.phone),
                 ),
                 const SizedBox(height: 12),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:zptc_connect/view/Admin/admin_login.dart';
+import 'package:zptc_connect/view/Citizen/CitizenRegistrationScreen%20.dart';
 import 'package:zptc_connect/view/Citizen/citizen_login.dart';
+import 'package:zptc_connect/view/Citizen/login_screen_citizen.dart';
 import 'package:zptc_connect/view/side_menu_dashboard.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
@@ -54,7 +56,9 @@ class RoleSelectionScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => CitizenLoginScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => LoginScreen(),
+                      ),
                     );
                   },
                 ),
@@ -89,7 +93,8 @@ class RoleSelectionScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => MobilePasswordLoginScreen("Super Admin"),
+                        builder: (_) =>
+                            MobilePasswordLoginScreen("Super Admin"),
                       ),
                     );
                   },

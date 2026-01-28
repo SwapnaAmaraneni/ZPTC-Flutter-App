@@ -1,11 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:intl/intl.dart';
 import 'package:zptc_connect/view/Admin/resolve_grievance_screen.dart';
-import 'package:zptc_connect/view/role_selection.dart';
 
-class SuperAdminDashboard extends StatelessWidget {
-  const SuperAdminDashboard({super.key});
+class SuperAdminGrievances extends StatelessWidget {
+  const SuperAdminGrievances({super.key});
 
   Color getStatusColor(String status) {
     switch (status.toLowerCase()) {
@@ -13,7 +12,6 @@ class SuperAdminDashboard extends StatelessWidget {
         return Colors.green;
       case 'in progress':
         return Colors.blue;
-      case 'pending':
       default:
         return Colors.orange;
     }
@@ -21,8 +19,9 @@ class SuperAdminDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dbRef = FirebaseDatabase.instance.ref("grievances");
+
     return Scaffold(
-      extendBodyBehindAppBar: true,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -35,7 +34,7 @@ class SuperAdminDashboard extends StatelessWidget {
           child: Column(
             children: [
               // =========================
-              // AppBar-like Header
+              // AppBar-like Card
               // =========================
               Card(
                 shape: const RoundedRectangleBorder(
@@ -47,71 +46,48 @@ class SuperAdminDashboard extends StatelessWidget {
                 elevation: 6,
                 color: Colors.white.withOpacity(0.95),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back,
-                          color: Colors.black87,
-                        ),
+                        icon: const Icon(Icons.arrow_back, color: Colors.black87),
                         onPressed: () => Navigator.pop(context),
                       ),
-                      Expanded(
+                      const Expanded(
                         child: Center(
                           child: Text(
-                            "Citizen Grievances",
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                            "All Grievances",
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87),
                           ),
                         ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.home, color: Colors.black87),
                         onPressed: () {
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RoleSelectionScreen(),
-                            ),
-                            (route) => false,
-                          );
+                          Navigator.popUntil(context, (route) => route.isFirst);
                         },
                       ),
                     ],
                   ),
                 ),
               ),
-
-              const SizedBox(height: 20),
-
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
               // =========================
               // Grievances List
               // =========================
               Expanded(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection("grievances")
-                      .orderBy("grievanceDateMillis", descending: true)
-                      .snapshots(),
+                child: StreamBuilder<DatabaseEvent>(
+                  stream: dbRef.onValue,
                   builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      );
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
                     }
 
-                    final docs = snapshot.data!.docs;
-
-                    if (docs.isEmpty) {
+                    if (!snapshot.hasData || snapshot.data!.snapshot.value == null) {
                       return const Center(
                         child: Text(
                           "No grievances found",
@@ -120,111 +96,133 @@ class SuperAdminDashboard extends StatelessWidget {
                       );
                     }
 
+                    final rawData =
+                        snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
+
+                    List<Map<String, dynamic>> grievances = [];
+                    rawData.forEach((key, val) {
+                      final grievance = Map<String, dynamic>.from(val);
+                      grievance["id"] = key;
+                      grievances.add(grievance);
+                    });
+
+                    grievances.sort(
+                      (a, b) => (b["createdAt"] ?? 0).compareTo(a["createdAt"] ?? 0),
+                    );
+
                     return ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      itemCount: docs.length,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      itemCount: grievances.length,
                       itemBuilder: (context, index) {
-                        final grievance =
-                            docs[index].data() as Map<String, dynamic>;
-                        final docId = docs[index].id;
+                        final g = grievances[index];
+                        final date = g["createdAt"] != null
+                            ? DateFormat('dd MMM yyyy, hh:mm a').format(
+                                DateTime.fromMillisecondsSinceEpoch(g["createdAt"]))
+                            : "N/A";
+                        final images = List<String>.from(g["imageUrls"] ?? []);
 
-                        final title = grievance["title"] ?? "";
-                        final description = grievance["description"] ?? "";
-                        final status = grievance["status"] ?? "Pending";
-                        final adminRemarks = grievance["adminRemarks"] ?? "";
-                        final imageUrls = List<String>.from(
-                          grievance["imageUrls"] ?? [],
-                        );
-                        final grievanceDate = DateFormat("dd MMM yyyy").format(
-                          DateTime.fromMillisecondsSinceEpoch(
-                            grievance["grievanceDateMillis"] ?? 0,
+                        return Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                        );
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Card(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            color: Colors.white.withOpacity(0.9),
-                            elevation: 6,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ResolveGrievanceScreen(
-                                      docId: docId,
-                                      title: title,
-                                      description: description,
-                                      status: status,
-                                      adminRemarks: adminRemarks,
-                                      imageUrls: imageUrls,
-                                    ),
+                          elevation: 6,
+                          margin: const EdgeInsets.symmetric(vertical: 8),
+                          color: Colors.white.withOpacity(0.9),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ResolveGrievanceScreen(
+                                    docId: g["id"],
+                                    title: g["title"] ?? "",
+                                    description: g["description"] ?? "",
+                                    status: g["status"] ?? "Pending",
+                                    adminRemarks: g["adminRemarks"] ?? "",
+                                    imageUrls: images,
                                   ),
-                                );
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF1E3C72),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          "Date: $grievanceDate",
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: getStatusColor(status),
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            status,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (description.isNotEmpty)
-                                      Text(
-                                        description,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 14),
-                                      ),
-                                  ],
                                 ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              g["title"] ?? "",
+                                              style: const TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF1E3C72)),
+                                            ),
+                                            if (g["citizenName"] != null)
+                                              Text(
+                                                "By: ${g["citizenName"]}",
+                                                style: const TextStyle(
+                                                    fontSize: 14, color: Colors.black54),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: getStatusColor(g["status"] ?? "Pending"),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Text(
+                                              g["status"] ?? "",
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            date,
+                                            style: const TextStyle(
+                                                fontSize: 12, color: Colors.black54),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    g["description"] ?? "",
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (images.isNotEmpty)
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: images.map((url) {
+                                        return ClipRRect(
+                                          borderRadius: BorderRadius.circular(12),
+                                          child: Image.network(
+                                            url,
+                                            height: 90,
+                                            width: 90,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                ],
                               ),
                             ),
                           ),

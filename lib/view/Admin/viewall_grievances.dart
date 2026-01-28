@@ -1,7 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:intl/intl.dart';
-import 'package:zptc_connect/res/Constants/app_colors.dart';
 import 'package:zptc_connect/view/Admin/grievancedetails.dart';
 
 class AllGrievancesScreen extends StatelessWidget {
@@ -9,42 +8,59 @@ class AllGrievancesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final DatabaseReference dbRef = FirebaseDatabase.instance.ref("grievances");
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("All Grievances"),
-        backgroundColor: AppColors.primaryColorDark,
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("grievances")
-            .orderBy("createdAt", descending: true)
-            .snapshots(),
+      appBar: AppBar(title: const Text("All Grievances (Super Admin)")),
+      body: StreamBuilder<DatabaseEvent>(
+        stream: dbRef.orderByChild("createdAt").onValue,
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final docs = snapshot.data!.docs;
+          final rawData = snapshot.data?.snapshot.value;
 
-          if (docs.isEmpty) {
+          if (rawData == null) {
+            return const Center(child: Text("No grievances found"));
+          }
+
+          // Ensure rawData is a Map
+          if (rawData is! Map) {
+            print("Unexpected data type: ${rawData.runtimeType}");
+            return const Center(child: Text("No grievances found"));
+          }
+
+          // Convert each grievance to Map<String, dynamic> and add id
+          Map<String, Map<String, dynamic>> data = {};
+          rawData.forEach((key, value) {
+            if (value is Map) {
+              data[key] = Map<String, dynamic>.from(value);
+              data[key]!['id'] = key;
+            }
+          });
+
+          // Convert to List and sort by createdAt (latest first)
+          List<Map<String, dynamic>> grievances = data.values.toList();
+          grievances.sort(
+            (a, b) => (b["createdAt"] ?? 0).compareTo(a["createdAt"] ?? 0),
+          );
+
+          if (grievances.isEmpty) {
             return const Center(child: Text("No grievances found"));
           }
 
           return ListView.builder(
             padding: const EdgeInsets.all(12),
-            itemCount: docs.length,
+            itemCount: grievances.length,
             itemBuilder: (context, index) {
-              final doc = docs[index];
-              final title = doc["title"] ?? "";
-              final desc = doc["description"] ?? "";
-              final status = doc["status"] ?? "";
-              final imageUrl = doc["imageUrl"] ?? null;
+              final g = grievances[index];
 
-              // Format the created date
-              final timestamp = doc["createdAt"] as Timestamp;
-              final createdDate = DateFormat(
-                'dd MMM yyyy, hh:mm a',
-              ).format(timestamp.toDate());
+              final createdDate = g["createdAt"] != null
+                  ? DateFormat('dd MMM yyyy, hh:mm a').format(
+                      DateTime.fromMillisecondsSinceEpoch(g["createdAt"]),
+                    )
+                  : "N/A";
 
               return Card(
                 shape: RoundedRectangleBorder(
@@ -58,7 +74,7 @@ class AllGrievancesScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => GrievanceDetailScreen(doc.id, doc),
+                        builder: (_) => GrievanceDetailScreen(g["id"], g),
                       ),
                     );
                   },
@@ -67,17 +83,30 @@ class AllGrievancesScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Title, Status & Date Row
+                        // Title + Citizen + Status + Date
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
-                              child: Text(
-                                title,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    g["title"] ?? "",
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (g["citizenName"] != null)
+                                    Text(
+                                      "By: ${g["citizenName"]}",
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.black54,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                             Column(
@@ -89,15 +118,15 @@ class AllGrievancesScreen extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: status == "Pending"
+                                    color: g["status"] == "Pending"
                                         ? Colors.orange
-                                        : status == "Resolved"
+                                        : g["status"] == "Resolved"
                                         ? Colors.green
                                         : Colors.grey,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    status,
+                                    g["status"] ?? "",
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
@@ -117,19 +146,27 @@ class AllGrievancesScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        // Description
-                        Text(desc, style: const TextStyle(fontSize: 16)),
+                        Text(
+                          g["description"] ?? "",
+                          style: const TextStyle(fontSize: 16),
+                        ),
                         const SizedBox(height: 12),
-                        // Optional image
-                        if (imageUrl != null && imageUrl.isNotEmpty)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              imageUrl,
-                              height: 150,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
+                        if (g["imageUrls"] != null)
+                          Wrap(
+                            spacing: 8,
+                            children: List<String>.from(g["imageUrls"]).map((
+                              url,
+                            ) {
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.network(
+                                  url,
+                                  height: 90,
+                                  width: 90,
+                                  fit: BoxFit.cover,
+                                ),
+                              );
+                            }).toList(),
                           ),
                       ],
                     ),

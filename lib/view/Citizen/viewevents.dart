@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:intl/intl.dart';
+import 'package:video_player/video_player.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 class EventListScreen extends StatefulWidget {
@@ -13,42 +13,63 @@ class EventListScreen extends StatefulWidget {
 
 class _EventListScreenState extends State<EventListScreen> {
   final PageController eventPageController = PageController();
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child(
+    "events",
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("events")
-            .orderBy("createdAt", descending: true)
-            .snapshots(),
+      body: StreamBuilder<DatabaseEvent>(
+        stream: _dbRef.onValue,
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+          if (!snapshot.hasData || snapshot.data!.snapshot.value == null) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final events = snapshot.data!.docs;
-          if (events.isEmpty) {
+          // Realtime DB returns _Map<Object?, Object?> -> convert safely
+          final rawData = snapshot.data!.snapshot.value as Map;
+          final Map<String, dynamic> data = Map<String, dynamic>.from(rawData);
+
+          // Convert map entries to list and sort by createdAt
+          final eventsList = data.entries.toList()
+            ..sort((a, b) {
+              final aMap = Map<String, dynamic>.from(a.value as Map);
+              final bMap = Map<String, dynamic>.from(b.value as Map);
+              return (bMap["createdAt"] as int).compareTo(
+                aMap["createdAt"] as int,
+              );
+            });
+
+          if (eventsList.isEmpty) {
             return const Center(child: Text("No events found"));
           }
 
           return PageView.builder(
             controller: eventPageController,
-            itemCount: events.length,
+            itemCount: eventsList.length,
             itemBuilder: (context, eventIndex) {
-              final doc = events[eventIndex];
-              final title = doc["title"];
-              final desc = doc["description"];
-              final mediaList = List<Map<String, dynamic>>.from(doc["media"]);
-              final date = (doc["createdAt"] as Timestamp).toDate();
-              final formattedDate = DateFormat("dd MMM yyyy").format(date);
+              final rawEvent = Map<String, dynamic>.from(
+                eventsList[eventIndex].value as Map,
+              );
+              final title = rawEvent["title"] ?? "";
+              final desc = rawEvent["description"] ?? "";
+              final mediaListRaw = rawEvent["media"] as List<dynamic>? ?? [];
+              final mediaList = mediaListRaw
+                  .map((e) => Map<String, dynamic>.from(e as Map))
+                  .toList();
+
+              final dateMillis = rawEvent["createdAt"] as int;
+              final formattedDate = DateFormat(
+                "dd MMM yyyy",
+              ).format(DateTime.fromMillisecondsSinceEpoch(dateMillis));
 
               final PageController mediaController = PageController();
 
               return Stack(
                 children: [
-                  /// FULL SCREEN CARD
+                  // FULL SCREEN CARD
                   Container(
                     margin: const EdgeInsets.all(16),
                     padding: const EdgeInsets.all(16),
@@ -67,8 +88,6 @@ class _EventListScreenState extends State<EventListScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 40),
-
-                        /// TITLE
                         Text(
                           title,
                           style: const TextStyle(
@@ -77,18 +96,17 @@ class _EventListScreenState extends State<EventListScreen> {
                             color: Color(0xFF1E3C72),
                           ),
                         ),
-
                         const SizedBox(height: 12),
 
-                        /// MEDIA (IMAGE / VIDEO)
+                        // MEDIA (IMAGE / VIDEO)
                         Expanded(
                           child: PageView.builder(
                             controller: mediaController,
                             itemCount: mediaList.length,
                             itemBuilder: (context, index) {
                               final media = mediaList[index];
-                              final type = media["mediaType"];
-                              final url = media["mediaUrl"];
+                              final type = media["mediaType"] ?? "";
+                              final url = media["mediaUrl"] ?? "";
 
                               if (type == "image") {
                                 return GestureDetector(
@@ -128,7 +146,7 @@ class _EventListScreenState extends State<EventListScreen> {
                           ),
                         ),
 
-                        /// IMAGE DOTS
+                        // IMAGE DOTS
                         if (mediaList.any(
                           (m) => m["mediaType"] == "image",
                         )) ...[
@@ -149,8 +167,6 @@ class _EventListScreenState extends State<EventListScreen> {
                         ],
 
                         const SizedBox(height: 12),
-
-                        /// DESCRIPTION BELOW MEDIA ✅
                         Text(
                           desc,
                           style: const TextStyle(
@@ -161,10 +177,7 @@ class _EventListScreenState extends State<EventListScreen> {
                         ),
 
                         const SizedBox(height: 12),
-
-                        /// SWIPE HINT (inside card, below description)
-                        if (eventIndex ==
-                            0) // optional: show only for first event
+                        if (eventIndex == 0)
                           Center(
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -189,7 +202,7 @@ class _EventListScreenState extends State<EventListScreen> {
                     ),
                   ),
 
-                  /// DATE BADGE (TOP RIGHT)
+                  // DATE BADGE
                   Positioned(
                     top: 28,
                     right: 28,
@@ -219,7 +232,7 @@ class _EventListScreenState extends State<EventListScreen> {
                     ),
                   ),
 
-                  /// LEFT ARROW
+                  // LEFT ARROW
                   Positioned(
                     left: 8,
                     top: MediaQuery.of(context).size.height / 2 - 30,
@@ -232,7 +245,7 @@ class _EventListScreenState extends State<EventListScreen> {
                     ),
                   ),
 
-                  /// RIGHT ARROW
+                  // RIGHT ARROW
                   Positioned(
                     right: 8,
                     top: MediaQuery.of(context).size.height / 2 - 30,

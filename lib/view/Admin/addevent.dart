@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:zptc_connect/res/Constants/app_colors.dart';
 
 class AddEventScreen extends StatefulWidget {
@@ -19,6 +19,11 @@ class _AddEventScreenState extends State<AddEventScreen> {
   final descController = TextEditingController();
   final picker = ImagePicker();
   bool _loading = false;
+
+  // Realtime Database reference
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child(
+    "events",
+  );
 
   List<XFile> selectedFiles = [];
   List<String> mediaTypes = []; // "image" or "video"
@@ -56,19 +61,16 @@ class _AddEventScreenState extends State<AddEventScreen> {
       request.fields['folder'] = type == "image"
           ? "events/images"
           : "events/videos";
-
       request.files.add(await http.MultipartFile.fromPath("file", file.path));
 
       final response = await request.send();
       final body = await response.stream.bytesToString();
 
-      debugPrint("Cloudinary status: ${response.statusCode}");
-      debugPrint("Cloudinary body: $body");
-
       if (response.statusCode == 200) {
         final json = jsonDecode(body);
         return json['secure_url'];
       } else {
+        debugPrint("Cloudinary error: $body");
         return null;
       }
     } catch (e) {
@@ -117,34 +119,32 @@ class _AddEventScreenState extends State<AddEventScreen> {
     }
 
     final now = DateTime.now();
-
-    /*    await FirebaseFirestore.instance.collection("events").add({
-      "title": titleController.text,
-      "description": descController.text,
+    final eventData = {
+      "title": titleController.text.trim(),
+      "description": descController.text.trim(),
       "media": mediaList,
-      "createdAt": Timestamp.now(),
-    }); */
+      "eventDate": DateFormat("dd MMM yyyy").format(now),
+      "eventDateMillis": now.millisecondsSinceEpoch,
+      "createdAt": now.millisecondsSinceEpoch,
+    };
 
-    await FirebaseFirestore.instance.collection("events").add({
-      "title": titleController.text,
-      "description": descController.text,
-      "media": mediaList,
+    try {
+      await _dbRef.push().set(eventData);
 
-      // 🔹 Date fields
-      "eventDate": DateFormat("dd MMM yyyy").format(now), // 05 Jan 2026
-      "eventDateMillis": now.millisecondsSinceEpoch, // for sorting
-      // 🔹 Firestore timestamp
-      "createdAt": Timestamp.fromDate(now),
-    });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Event uploaded successfully")),
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Event uploaded successfully")),
-    );
-
-    titleController.clear();
-    descController.clear();
-    selectedFiles.clear();
-    mediaTypes.clear();
+      // Clear form
+      titleController.clear();
+      descController.clear();
+      selectedFiles.clear();
+      mediaTypes.clear();
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Failed to upload event: $e")));
+    }
 
     setState(() => _loading = false);
     Navigator.pop(context);
@@ -267,7 +267,6 @@ class _AddEventScreenState extends State<AddEventScreen> {
                                   color: Colors.white,
                                 ),
                                 label: const Text("Pick Images"),
-
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primaryColorDark,
                                   foregroundColor: Colors.white,
