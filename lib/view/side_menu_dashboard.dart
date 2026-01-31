@@ -2,11 +2,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:zptc_connect/res/Constants/app_colors.dart';
 import 'package:zptc_connect/res/Constants/assets_path.dart';
+import 'package:zptc_connect/routes/app_routes.dart';
 import '../../res/Constants/string_constants.dart';
 import '../../res/CustomAlerts/warning_alert.dart';
-import '../../res/Routes/app_routes_const.dart';
 
 class SidemenuDashboard extends StatelessWidget {
   const SidemenuDashboard({super.key});
@@ -33,7 +32,7 @@ class SidemenuDashboard extends StatelessWidget {
               _drawerHeader(),
               const SizedBox(height: 20),
               _menuItem(context, icon: Icons.home, title: "Home", onTap: () {
-                Navigator.pushNamed(context, AppRoutes.dashboardGridview);
+                Navigator.pushNamed(context, AppRoutes.dashboard);
               }),
               _menuItem(context, icon: Icons.info_outline, title: "App Info", onTap: () {
                 // Navigate to App Info screen
@@ -125,7 +124,7 @@ class SidemenuDashboard extends StatelessWidget {
         buttonText2: AppStrings.alertsNo,
         img: Image.asset(AssetPath.warningBlueIcon),
         onButton1Pressed: () {
-          Navigator.pushReplacementNamed(context, AppRoutes.login);
+          Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
         },
         onButton2Pressed: () => Navigator.pop(context),
       ),

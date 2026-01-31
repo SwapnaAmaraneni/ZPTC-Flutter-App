@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:zptc_connect/viewmodel/splash_viewmodel.dart';
+import 'package:zptc_connect/routes/app_routes.dart';
+import 'package:zptc_connect/view/role_selection.dart';
 
 class Splash extends StatefulWidget {
   const Splash({super.key});
@@ -13,68 +13,75 @@ class _SplashState extends State<Splash> {
   @override
   void initState() {
     super.initState();
-    final splashProvider = Provider.of<SplashViewmodel>(context, listen: false);
-    splashProvider.signInWithEmailAndPassword(context);
+    _navigateToNext();
+  }
+
+  void _navigateToNext() async {
+    await Future.delayed(const Duration(seconds: 2)); // 2 sec splash
+    if (!mounted) return;
+    // Navigate using named route
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RoleSelectionScreen(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final splashProvider = Provider.of<SplashViewmodel>(context);
-
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: AnimatedOpacity(
-          opacity: 1.0,
-          duration: const Duration(seconds: 1),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF1E3C72), // Dark blue
+              Color(0xFF2A5298), // Medium blue
+              Color(0xFF4CAF50), // Green
+            ],
+          ),
+        ),
+        child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // App Logo from assets
+              /// Logo
               Container(
                 height: 120,
                 width: 120,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.indigo.shade50,
-                  boxShadow: [
+                  color: Colors.white.withOpacity(0.9),
+                  boxShadow: const [
                     BoxShadow(
                       color: Colors.black12,
                       blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      offset: Offset(0, 4),
                     ),
                   ],
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Image.asset(
-                    'assets/logo.png', // 👈 your logo image path
+                    'assets/logo.png',
                     fit: BoxFit.contain,
                   ),
                 ),
               ),
-
               const SizedBox(height: 25),
-
-              // App Name
+              /// App Name
               const Text(
                 "ZPTC Connect Mobile App",
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
-                  color: Colors.indigo,
+                  color: Colors.white,
                   letterSpacing: 1.2,
                 ),
               ),
-
-              const SizedBox(height: 8),
-
-              // Loading indicator
-              if (splashProvider.isLoading)
-                const CircularProgressIndicator(
-                  color: Colors.indigo,
-                  strokeWidth: 2.5,
-                ),
+              // Removed loader
             ],
           ),
         ),
@@ -82,3 +89,4 @@ class _SplashState extends State<Splash> {
     );
   }
 }
+
